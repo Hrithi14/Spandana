@@ -1,0 +1,51 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: spandana
+      POSTGRES_USER: spandana
+      POSTGRES_PASSWORD: spandana
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U spandana -d spandana"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  ai-service:
+    build:
+      context: ./ai-service
+    ports:
+      - "9000:9000"
+
+  backend-node:
+    build:
+      context: ./backend-node
+    env_file:
+      - ./backend-node/.env
+    environment:
+      PORT: 4000
+      DATABASE_URL: postgresql://spandana:spandana@postgres:5432/spandana
+      AI_SERVICE_URL: http://ai-service:9000
+      FRONTEND_ORIGIN: http://localhost:5173
+    ports:
+      - "4100:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ai-service:
+        condition: service_started
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend-node
+
+volumes:
+  pgdata:
